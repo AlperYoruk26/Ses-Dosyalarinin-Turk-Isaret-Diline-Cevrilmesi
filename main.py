@@ -2,14 +2,14 @@ import cv2
 import string
 import tkinter as tk
 import speech_recognition as sr
-# import firebase_admin
+import firebase_admin
 import os
 
 from num2words import num2words
 from PIL import Image, ImageTk
 from nltk import sent_tokenize, word_tokenize
 from zemberek import *
-# from firebase_admin import credentials, firestore
+from firebase_admin import credentials, firestore
 from tkinter import filedialog, messagebox
 
 # Video dosyalarını bir sözlük yapısında saklayalım
@@ -1246,6 +1246,7 @@ translator = str.maketrans('', '', string.punctuation)
 
 local_records = {}
 
+
 def KayitTanima():
     file_name = input("Dosya İsmini Giriniz(.wav formatında): ")
 
@@ -1262,68 +1263,105 @@ def KayitTanima():
 
 
 def SpeechRecognition(filePath):
+    # Google ASR motorunu kullanacak şekilde bir tanımlayıcı oluşturun
     recognizer = sr.Recognizer()
-    record = ""  # Hata durumunda programın çökmesini engeller
+
+    # Kaynak olarak kullanılacak ses dosyasının yolu
+    # file_path = f"C:\\Users\\al-pe\\Documents\\Ses Kayıtları\\{file_name}"  # Ses dosyasının yolunu değiştirin
+
     print("Dosya Yolu:", filePath)
-    
+    # Ses dosyasını okuyun
     with sr.AudioFile(filePath) as source:
-        audio_data = recognizer.record(source)
+        audio_data = recognizer.record(source)  # Ses dosyasından sesi oku
         try:
-            print("\nSes Yazıya Dönüştürülüyor...")
+            # Türkçe dil desteği için "language" parametresini "tr-TR" olarak ayarlayın
+            print("\nSes Yazıya Dönüşütürülüyor...")
             record = recognizer.recognize_google(audio_data, language="tr-TR")
-            print("Google ASR tarafından algılanan metin: " + record)
+            print("Google ASR tarafından algılanan metin: " + recognizer.recognize_google(audio_data, language="tr-TR"))
         except sr.UnknownValueError:
             print("Google ASR anlayamadı.")
-            messagebox.showerror("Hata", "Ses kaydı anlaşılamadı.")
         except sr.RequestError as e:
             print("Google ASR servisine ulaşılamadı; {0}".format(e))
-            messagebox.showerror("Hata", f"Google servisine ulaşılamadı: {e}")
 
     return record
 
 
+# ---  ORIGINAL FIREBASE FUNCTIONS (COMMENT LINE) ---
+# def SelectFile():
+#     filePath = filedialog.askopenfilename(title="WAV Dosyası Seç", filetypes=(("WAV Dosyaları", "*.wav"),))
+#     fileName = os.path.basename(filePath)
+#     fileName = fileName.split(".")[0]
+#     ExistRecordDatas(filePath, fileName)
 
-def SelectFile():
-    filePath = filedialog.askopenfilename(title="WAV Dosyası Seç", filetypes=(("WAV Dosyaları", "*.wav"),))
-    if not filePath:  # Kullanıcı dosya seçmeden pencereyi kapatırsa hata vermemesi için
-        return
-    fileName = os.path.splitext(os.path.basename(filePath))[0]
-    ExistRecordDatas(filePath, fileName)
 
 # def GetFirestoreData():
-#     # Firestore'daki belirli bir koleksiyondan verileri al
 #     documents = records_ref.get()
-
-#     ## Verileri listeleyen bir metin kutusu oluştur
-#     data_textbox.delete(0, tk.END)  # Mevcut verileri temizle
+#     data_textbox.delete(0, tk.END)
 #     for doc in documents:
 #         if doc.get('recordName') != "empty":
 #             data_textbox.insert(tk.END, f"{doc.get('recordName')}")
 
 
+# def OnRecordNameClick(event):
+#     clicked_item = event.widget.get(tk.ACTIVE)
+#     print("Tıklanan öğe:", clicked_item)
+#     records = records_ref.get()
+#     for record in records:
+#         if record.get("recordName") == clicked_item:
+#             recordData = record.get('recordText')
+#     if clicked_item != "":
+#         WordAnalysis(recordData)
+
+
+# def ExistRecordDatas(filePath, fileName):
+#     records = records_ref.get()
+#     isMatching = False
+#     for record in records:
+#         record_name = record.get('recordName')
+#         if fileName == record_name:
+#             messagebox.showwarning("Uyarı", "Yüklediğiniz kayıt sistemde mevcut.")
+#             recordData = record.get('recordText')
+#             WordAnalysis(recordData)
+#             isMatching = True
+#             break
+#     for record in records:
+#         if (isMatching == False):
+#             recordData = SpeechRecognition(filePath)
+#             print("\nKaydınız Sisteme Yükleniyor...")
+#             records_ref.add({
+#                 'recordName': fileName,
+#                 'recordText': recordData
+#             })
+#             print("Yükleme İşlemi Tamamlandı")
+#             GetFirestoreData()
+#             break
+
+
+def SelectFile():
+    filePath = filedialog.askopenfilename(title="WAV Dosyası Seç", filetypes=(("WAV Dosyaları", "*.wav"),))
+    if not filePath:
+        return
+    fileName = os.path.splitext(os.path.basename(filePath))[0]
+    ExistRecordDatas(filePath, fileName)
+
+
 def OnRecordNameClick(event):
-    # Tıklanan metni al
     clicked_item = event.widget.get(tk.ACTIVE)
     print("Tıklanan öğe:", clicked_item)
-
     if clicked_item in local_records:
-        recordData = local_records[clicked_item]
-        WordAnalysis(recordData)
+        WordAnalysis(local_records[clicked_item])
+
 
 def ExistRecordDatas(filePath, fileName):
     if fileName in local_records:
         messagebox.showwarning("Uyarı", "Yüklediğiniz kayıt sistemde mevcut.")
-        recordData = local_records[fileName]
-        WordAnalysis(recordData)
+        WordAnalysis(local_records[fileName])
     else:
         recordData = SpeechRecognition(filePath)
         if recordData:
-            print("\nKaydınız Yerel Hafızaya Ekleniyor...")
             local_records[fileName] = recordData
             data_textbox.insert(tk.END, fileName)
-            print("İşlem Tamamlandı, Videolar Oynatılıyor...")
             WordAnalysis(recordData)
-
 
 def WordAnalysis(recordData):
     print("Analiz Ediliyor...")
